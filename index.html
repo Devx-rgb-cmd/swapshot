@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The browser itself stops this page from contacting any other site, so your picture can't be sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Swapshot: swap the private bits of a screenshot</title>
+<meta name="description" content="Replaces emails, names, keys and numbers in a screenshot with believable stand-ins, in the same font and color. Runs in your browser. Nothing is uploaded.">
+<meta property="og:title" content="Swapshot">
+<meta property="og:description" content="Share the screenshot, not your details. Private bits become believable stand-ins, right in your browser.">
+<meta property="og:image" content="https://devx-rgb-cmd.github.io/swapshot/docs/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd62e">
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="mark" href="./" aria-label="Swapshot, start over"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="7" width="19" height="11" rx="3"/><rect class="b" x="12" y="14" width="19" height="11" rx="3"/></svg>Swapshot</a>
+  <div id="tools" hidden>
+    <div class="seg" role="group" aria-label="What to do with private things"><button data-mode="swap" aria-pressed="true">Swap</button><button data-mode="black" aria-pressed="false">Black out</button></div>
+    <button id="peek" title="Hold to see the original">Hold for original</button>
+    <button id="undo" disabled>Undo</button>
+    <span class="gap"></span>
+    <button id="again">New picture</button>
+    <button id="save">Save</button>
+    <button id="copy" class="main">Copy picture</button>
+  </div>
+  <a id="gh" href="https://github.com/Devx-rgb-cmd/swapshot">GitHub</a>
+</header>
+
+<main id="start">
+  <section class="pitch">
+    <h1>Share the screenshot, not <span class="sw"><s>jane@acme.com</s><b>alex@example.com</b></span></h1>
+    <p>Swapshot finds the emails, names, keys and numbers in a screenshot and swaps them for believable stand-ins, in the same font and color.</p>
+    <button id="pick" class="drop"><strong>Paste, drop or choose a screenshot</strong><span>It stays on your computer. Nothing is uploaded.</span></button>
+    <button id="try" class="link">Try it with an example</button>
+    <input id="file" type="file" accept="image/*" hidden>
+  </section>
+  <section class="show" aria-label="An example, before and after">
+    <div class="pair"><img src="docs/before.png" alt="A support inbox with a real-looking name, email, phone number and key" width="900" height="560"><div class="top"><img src="docs/after.png" alt="The same inbox with stand-ins in place of the private details" width="900" height="560"></div><input type="range" min="0" max="100" value="55" aria-label="Slide between before and after"></div>
+    <p class="cap"><span>Swapped</span><span>Original</span></p>
+  </section>
+</main>
+
+<main id="work" hidden>
+  <div id="stage"><div id="sheet"><canvas id="pic"></canvas><div id="over"></div></div></div>
+  <aside>
+    <p id="status" role="status"></p><div id="bar" hidden><i></i></div>
+    <ul id="list"></ul>
+    <p class="tip">Click any word to swap it too. Drag over a face, a logo or anything else to black it out.</p>
+  </aside>
+</main>
+<div id="veil" hidden>Drop it here</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
