@@ -13,7 +13,7 @@ const scratch = (w, h) => { pad ||= document.createElement('canvas'); pad.width 
 // study learns the background, text colour, exact ink position and font of the text in a box.
 export function study(img, box, text) {
   const { width: W, height: H, data } = img, at = (x, y) => { const i = (y * W + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
-  const grow = Math.max(2, Math.round((box.y1 - box.y0) * .16)), side = Math.max(4, Math.round((box.y1 - box.y0) * .7));
+  const grow = Math.max(2, Math.round((box.y1 - box.y0) * .16)), side = Math.max(4, Math.round((box.y1 - box.y0) * 1.1));
   const x0 = Math.max(0, Math.floor(box.x0) - side), y0 = Math.max(0, Math.floor(box.y0) - grow), x1 = Math.min(W, Math.ceil(box.x1) + side), y1 = Math.min(H, Math.ceil(box.y1) + grow), w = x1 - x0, h = y1 - y0;
   const ring = [];
   for (let x = x0; x < x1; x++) ring.push(at(x, y0), at(x, y1 - 1));
@@ -32,6 +32,10 @@ export function study(img, box, text) {
   // The reader sometimes cuts through the first or last letter, so carry on to the end of any letter it touches.
   const inked = x => { for (let y = t; y < b; y++) if (ink[y * w + x] > .2) return true; };
   while (r < w && inked(r)) r++; while (l > 0 && inked(l - 1)) l--;
+  // It can also miss a whole letter at either end. Where the word is known to end, take in everything as tall as a letter up to the gap between words.
+  const letter = (x, step) => { let from = x, high = b, low = t; while (x >= 0 && x < w && inked(x)) { for (let y = t; y < b; y++) if (ink[y * w + x] > .4) { high = Math.min(high, y); low = Math.max(low, y + 1); } x += step; } return x !== from && low - high > (b - t) * .4 ? x : null; };
+  const reach = (x, step) => { for (;;) { let y = x, gap = 0; while (y >= 0 && y < w && !inked(y)) { y += step; gap++; } if (y < 0 || y >= w || gap > Math.max(2, (b - t) * .22)) return x; const on = letter(y, step); if (on == null) return x; x = on; } };
+  if (box.last) r = reach(r, 1); if (box.first) l = reach(l - 1, -1) + 1;
   let cl = l, cr = r; while (cl > 0 && l - cl < grow && !inked(cl - 1)) cl--; while (cr < w && cr - r < grow && !inked(cr)) cr++;
   let best = null;
   const g = scratch(w, h);

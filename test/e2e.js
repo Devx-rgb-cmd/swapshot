@@ -13,8 +13,9 @@ let fails = 0; const say = (good, x) => { if (!good) fails++; console.log((good 
 const flat = s => s.toLowerCase().replace(/\s+/g, '');
 const LOAD = b64 => `(async()=>{const b=new Blob([Uint8Array.from(atob('${b64}'),c=>c.charCodeAt(0))],{type:'image/png'});await swapshot.load(new File([b],'shot.png',{type:'image/png'}));for(let i=0;i<300&&swapshot.state.items.length&&!swapshot.state.checked;i++)await new Promise(r=>setTimeout(r,100));return swapshot.state})()`;
 
+const SIZE = { order: [500, 510] };
 async function one(app, name, dpr) {
-  const page = await tab(`${site.url}test/shots/${name}.html`, 900, 560, dpr);
+  const page = await tab(`${site.url}test/shots/${name}.html`, ...(SIZE[name] || [900, 560]), dpr);
   const truth = await page.run(`[...document.querySelectorAll('[data-p]')].map(e=>{const r=e.getBoundingClientRect();return{text:e.textContent,x:r.x*devicePixelRatio,y:r.y*devicePixelRatio,w:r.width*devicePixelRatio,h:r.height*devicePixelRatio,bold:+getComputedStyle(e).fontWeight>=600}})`), before = await page.shot(); await page.close();
   const t0 = Date.now(), s = await app.run(LOAD(before)), ms = Date.now() - t0, label = `${name} at ${dpr}x`;
   // A private part counts as covered when what was painted over reaches across nearly all of it.
@@ -35,7 +36,7 @@ async function one(app, name, dpr) {
 
 let code = 1;
 try {
-  const names = readdirSync(new URL('shots/', import.meta.url)).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5)), jobs = names.flatMap(n => [[n, 1], [n, 2]]), tabs = [];
+  const names = readdirSync(new URL('shots/', import.meta.url)).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5)), zooms = process.env.ZOOMS?.split(',').map(Number) || [1, 2], jobs = names.flatMap(n => [...zooms, ...(!process.env.ZOOMS && { order: [2.4], chat: [1.75] }[n] || [])].map(z => [n, z])), tabs = [];
   await Promise.all([0, 1].map(async () => { const app = await tab(site.url, 1400, 860); tabs.push(app); while (jobs.length) { const j = jobs.shift(); await one(app, ...j).catch(e => say(false, j.join(' at ') + ': ' + e.message)); } }));
   const app = tabs[0];
   writeFileSync(path.join(out, 'app.png'), Buffer.from(await app.shot(), 'base64'));

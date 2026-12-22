@@ -21,6 +21,8 @@ const HITS = [
   ['token ' + key('ghp_', 'k3J9dLq0Zx8Wm2Vb5Nc7Rt1Y'), 'key', key('ghp_', 'k3J9dLq0Zx8Wm2Vb5Nc7Rt1Y')],
   [key('AKIA', 'QX7M2RTP4WZKJ9LD'), 'key', key('AKIA', 'QX7M2RTP4WZKJ9LD')],
   ['password: hunter2!', 'secret', 'hunter2!'],
+  ["passwora: Tulip'Harbor77", 'secret', "Tulip'Harbor77"],
+  ["password='abc123xyz', user='x'", 'secret', 'abc123xyz'],
   ['C:\\Users\\jmiller\\Documents', 'user', 'jmiller'],
   ['/home/jmiller/app', 'user', 'jmiller'],
   ['Ship to 482 Maple Grove Road', 'address', '482 Maple Grove Road'],

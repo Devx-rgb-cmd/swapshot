@@ -10,7 +10,9 @@ let source, pixels, lines = [], murky = [], items = [], mode = 'swap', stand, tu
 const same = (type, v) => type + '\n' + v.toLowerCase().replace(/\s+/g, type === 'name' || type === 'word' ? ' ' : '');
 function place(line, start, end) {
   const l = line.boxes.slice(start, end).filter(Boolean);
-  return { x0: Math.min(...l.map(b => b.x0)), y0: Math.min(...l.map(b => b.y0)), x1: Math.max(...l.map(b => b.x1)), y1: Math.max(...l.map(b => b.y1)) };
+  // Whether the word itself ends there, so any letter still showing beside it is a leftover.
+  const ends = c => !c || /[\s,.;:]/.test(c);
+  return { x0: Math.min(...l.map(b => b.x0)), y0: Math.min(...l.map(b => b.y0)), x1: Math.max(...l.map(b => b.x1)), y1: Math.max(...l.map(b => b.y1)), first: ends(line.text[start - 1]), last: ends(line.text[end]) };
 }
 function put(type, value, box) {
   const id = same(type, value); let it = items.find(i => i.id === id);

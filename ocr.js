@@ -60,11 +60,24 @@ function even(canvas, big, k) {
   const c = document.createElement('canvas'); c.width = width; c.height = height; c.getContext('2d').putImageData(img, 0, 0); return c;
 }
 
+// The edge of a chat bubble or a button can be read as a bracket stuck to the word, or stretch the box of a colon.
+// Those are far taller than the letters, so the bracket goes and the word is as tall as its real letters.
+function trim(w) {
+  const s = w.symbols; if (!s || s.length < 4 || s.map(x => x.text).join('') !== w.text) return;
+  const tall = x => x.bbox.y1 - x.bbox.y0, usual = s.map(tall).sort((a, b) => a - b)[s.length >> 1], edge = x => /^[()[\]{}|\\/]$/.test(x.text) && tall(x) > usual * 1.8, junk = x => edge(x) || /^[_|~-]$/.test(x.text);
+  let a = 0, z = s.length; if (edge(s[0])) while (a < z && junk(s[a])) a++; if (edge(s[z - 1])) while (z > a && junk(s[z - 1])) z--;
+  if (z <= a || !s.some(x => tall(x) > usual * 1.8)) return;
+  w.symbols = s.slice(a, z); w.text = w.symbols.map(x => x.text).join('');
+  const b = w.symbols.filter(x => tall(x) <= usual * 1.8).map(x => x.bbox), y0 = Math.min(...b.map(x => x.y0)), y1 = Math.max(...b.map(x => x.y1));
+  for (const x of w.symbols) x.bbox = { ...x.bbox, y0: Math.max(y0, x.bbox.y0), y1: Math.min(y1, x.bbox.y1) };
+  w.bbox = { x0: Math.min(...w.symbols.map(x => x.bbox.x0)), y0, x1: Math.max(...w.symbols.map(x => x.bbox.x1)), y1 };
+}
 const shrink = (b, k) => ({ x0: b.x0 / k, y0: b.y0 / k, x1: b.x1 / k, y1: b.y1 / k });
 function wordsIn(blocks, k) {
   const out = [];
   for (const b of blocks) for (const p of b.paragraphs) for (const l of p.lines) for (const w of l.words) {
     if (!w.text.trim()) continue;
+    trim(w);
     const parts = w.symbols?.length && w.symbols.map(s => s.text).join('') === w.text ? w.symbols.flatMap(s => [...s.text].map(() => shrink(s.bbox, k))) : null, box = shrink(w.bbox, k), a = [...w.text];
     out.push({ text: w.text, sure: w.confidence, box, letters: a.flatMap((c, i) => Array(c.length).fill(parts?.[i] || { ...box, x0: box.x0 + (box.x1 - box.x0) * i / a.length, x1: box.x0 + (box.x1 - box.x0) * (i + 1) / a.length })) });
   }

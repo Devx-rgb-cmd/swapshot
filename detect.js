@@ -28,7 +28,7 @@ const RULES = [
   ['email', /[A-Za-z0-9][A-Za-z0-9._%+-]*\s?[@©®]\s?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g],
   // Underscores are easily lost when a picture is read, so a space there is fine too.
   ['key', /\b(?:sk|pk|rk)[-_ ]+(?:live|test|proj|ant)[-_ ]+[A-Za-z0-9_-]{12,}|\b(?:gh[pousr]|npm|hf|glpat|github[-_ ]pat)[-_ ]+(?=[A-Za-z_-]*\d)[A-Za-z0-9_]{16,}|\b(?:sk|pk|rk)[-_](?:[A-Za-z0-9]+[-_])*[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{16,}|\bgithub_pat_\w{16,}|\bglpat-[\w-]{16,}|\bxox[abeprs]-[\w-]{10,}|\b(?:AKIA|ASIA)[A-Z0-9]{12,}|\bAIza[\w-]{20,}|\b(?:npm|hf)_[A-Za-z0-9]{20,}|\bSG\.[\w-]{10,}\.[\w-]{10,}|\bya29\.[\w-]{20,}|\beyJ[\w-]{8,}(?:\.[\w-]+){0,2}/g],
-  ['secret', /\b(?:password|passwd|passcode|passphrase|pwd|secret|pin code|api[ _-]?key|token)["']?\s?(?:[:=]|is)\s?["']?([^\s"',;]{4,})/gi, 1],
+  ['secret', /\b(?:passw[o0]r[da]|passwd|passcode|passphrase|pwd|secret|pin code|api[ _-]?key|token)["']?\s?(?:[:=]|is)\s?["']?((?:[^\s"',;]|["'](?=[\p{L}\p{N}])){4,})/giu, 1],
   ['iban', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g, 0, s => digits(s).length >= 10],
   ['card', /\b\d(?:[ -]?\d){12,18}\b/g, 0, s => { const d = digits(s); return /^[2-6]/.test(d) && luhn(d); }],
   ['ssn', /\b\d{3}-\d{2}-\d{4}\b/g, 0, s => !/^(000|666|9)/.test(s)],
