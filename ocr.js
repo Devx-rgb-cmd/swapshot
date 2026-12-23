@@ -29,10 +29,28 @@ export function read(canvas, progress = () => {}) {
       const { data } = await (await r.worker).recognize(c, {}, { blocks: true, text: false }); r.tell = () => {};
       return wordsIn(data.blocks || [], k);
     }));
-    return lines(best(found.flat()));
+    const words = best(found.flat()); return lines([...words, ...await again(canvas, words)]);
   });
   queue = job.catch(() => {});
   return job;
+}
+
+// again takes a closer look at the places neither reader could make out, one at a time and without their edges.
+// A chat bubble's outline can otherwise make a whole line look like one unreadable word.
+async function again(canvas, words) {
+  const out = [], spots = unread([{ words }]).sort((a, b) => size(b) - size(a)).slice(0, 8); if (!spots.length) return out;
+  const w = await reader(1).worker; await w.setParameters({ tessedit_pageseg_mode: '6' });
+  try {
+    for (const s of spots) {
+      const cut = (s.y1 - s.y0) * .14, x = Math.max(0, Math.round(s.x0 + cut)), y = Math.max(0, Math.round(s.y0 + cut)), W = Math.round(Math.min(canvas.width, s.x1 - cut) - x), H = Math.round(Math.min(canvas.height, s.y1 - cut) - y); if (W < 20 || H < 8) continue;
+      const c = document.createElement('canvas'), big = document.createElement('canvas'), k = Math.min(3, Math.max(1, 110 / H)); c.width = W; c.height = H; c.getContext('2d', { willReadFrequently: true }).drawImage(canvas, x, y, W, H, 0, 0, W, H);
+      big.width = Math.round(W * k); big.height = Math.round(H * k); const g = big.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, big.width, big.height);
+      const { data } = await w.recognize(even(c, g, k), {}, { blocks: true, text: false }), move = b => ({ x0: b.x0 + x, y0: b.y0 + y, x1: b.x1 + x, y1: b.y1 + y });
+      const got = wordsIn(data.blocks || [], k).filter(usable).map(o => ({ ...o, box: move(o.box), letters: o.letters.map(move) })).filter(o => ![...words, ...out].some(q => shared(q.box, o.box) > .25 * Math.min(size(q.box), size(o.box))));
+      if (got.some(o => o.sure >= 60 && o.text.length > 2)) { out.push(...got); dropped = dropped.filter(d => shared(d.box, s) < .5 * size(d.box)); }
+    }
+  } finally { await w.setParameters({ tessedit_pageseg_mode: '11' }); }
+  return out;
 }
 
 // even redraws the picture as dark text on white, by how far each pixel is from the main colour around it.
