@@ -5,7 +5,7 @@ import { study, swap, blackout } from './paint.js';
 
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const pic = $('#pic'), ctx = pic.getContext('2d', { willReadFrequently: true }), over = $('#over');
-let source, pixels, lines = [], murky = [], items = [], mode = 'swap', stand, turn = 0, past = [], busy = false, checked = null, name = 'screenshot';
+let source, pixels, lines = [], murky = [], items = [], mode = 'swap', stand, turn = 0, past = [], busy = false, checked = null, name = 'screenshot', asked = 0;
 
 const same = (type, v) => type + '\n' + v.toLowerCase().replace(/\s+/g, type === 'name' || type === 'word' ? ' ' : '');
 function place(line, start, end) {
@@ -27,13 +27,17 @@ let kept = Promise.resolve();
 if ('serviceWorker' in navigator && location.protocol === 'https:') kept = Promise.race([new Promise(r => setTimeout(r, 4000)), navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.controller || new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })))]).catch(() => {});
 
 export async function load(blob) {
+  // A file that won't open leaves the picture already here alone, so only a good one takes over.
+  const mine = ++asked; let bmp, next, px;
+  try { bmp = await createImageBitmap(blob); } catch { if (mine === asked) fail("That file isn't a picture this browser can open."); return; }
+  if (mine !== asked) return;
+  try {
+    next = document.createElement('canvas'); next.width = bmp.width; next.height = bmp.height;
+    const s = next.getContext('2d', { willReadFrequently: true }); s.drawImage(bmp, 0, 0); px = s.getImageData(0, 0, bmp.width, bmp.height);
+  } catch { fail('That picture is too big for this browser. Crop it into smaller pieces and try again.'); return; }
   const me = ++turn;
-  let bmp;
-  try { bmp = await createImageBitmap(blob); } catch { say("That file isn't a picture this browser can open."); show(true); return; }
-  if (me !== turn) return;
   name = (blob.name || 'screenshot').replace(/\.\w+$/, '');
-  source = document.createElement('canvas'); source.width = pic.width = bmp.width; source.height = pic.height = bmp.height;
-  const s = source.getContext('2d', { willReadFrequently: true }); s.drawImage(bmp, 0, 0); pixels = s.getImageData(0, 0, bmp.width, bmp.height);
+  source = next; pixels = px; pic.width = bmp.width; pic.height = bmp.height;
   lines = []; murky = []; items = []; past = []; checked = null; stand = new StandIns; busy = true;
   show(true); draw(); progress(0); say('Reading the picture…', 'The first time takes a few seconds longer.');
   try { await kept; lines = await read(source, p => me === turn && progress(p)); } catch (e) { if (me === turn) { busy = false; progress(null); say("The text reader didn't start.", 'You can still drag over things to black them out. ' + (e?.message || ''), true); controls(); } return; }
@@ -44,6 +48,10 @@ export async function load(blob) {
   busy = false; progress(null); changed();
 }
 
+function fail(message) {
+  show(true); say(message, source ? 'The picture you had is still here.' : 'Paste, drop or choose another one.', true);
+  if (!source) for (const b of ['#copy', '#save', '#undo']) $(b).disabled = true;
+}
 function show(on) { $('#start').hidden = on; $('#work').hidden = $('#tools').hidden = !on; }
 function progress(p) { $('#bar').hidden = p == null; $('#bar i').style.width = (p || 0) * 100 + '%'; }
 function say(big, small, bad) { const s = $('#status'); s.replaceChildren(big); if (small) s.append(el('small', bad ? 'bad' : '', small)); }
@@ -59,6 +67,8 @@ function paint(g) {
 function draw() { paint(ctx); controls(); }
 
 function controls() {
+  // The buttons and boxes are made again each time, so whoever is using the keyboard is put back where they were.
+  const on = document.activeElement, box = over.contains(on) ? on.dataset.id : null, row = [...$('#list').querySelectorAll('input')].indexOf(on);
   const pct = (v, of) => 100 * v / of + '%', put = (e, b) => { e.style.left = pct(b.x0, pic.width); e.style.top = pct(b.y0, pic.height); e.style.width = pct(b.x1 - b.x0, pic.width); e.style.height = pct(b.y1 - b.y0, pic.height); return e; };
   const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0, taken = items.flatMap(i => i.spots.map(s => s.box)), out = [];
   for (const l of lines) for (const w of l.words) if (!taken.some(b => hit(b, w.box))) {
@@ -74,6 +84,7 @@ function controls() {
     l.append(c, el('span', '', KINDS[it.type] + (n > 1 ? `, in ${n} places` : ''))); if (it.type !== 'area') l.append(el('b', '', it.value), el('em', '', mode === 'swap' ? it.fake : 'Blacked out'));
     li.append(l); const lit = on => over.querySelectorAll('.f').forEach(b => b.classList.toggle('lit', on && b.dataset.id === it.id)); li.onmouseenter = () => lit(true); li.onmouseleave = () => lit(false); return li;
   }));
+  if (box != null) over.querySelector(`.f[data-id="${CSS.escape(box)}"]`)?.focus({ preventScroll: true }); else if (row >= 0) $('#list').querySelectorAll('input')[row]?.focus({ preventScroll: true });
   $('#undo').disabled = !past.length; for (const b of ['#copy', '#save']) $(b).disabled = busy;
 }
 
@@ -131,7 +142,7 @@ function undo() { if (past.length) { items = past.pop(); changed(); } }
 $('#copy').onclick = copy; $('#save').onclick = save; $('#undo').onclick = undo;
 $('#pick').onclick = $('#again').onclick = () => $('#file').click();
 $('#file').onchange = e => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ''; };
-$('#try').onclick = async () => load(await (await fetch('docs/before.png')).blob());
+$('#try').onclick = async () => { try { const r = await fetch('docs/before.png'); if (!r.ok) throw new Error('missing'); await load(await r.blob()); } catch { fail('The example could not be loaded. Check your connection, or choose a picture of your own.'); } };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b)); if (source && !busy) changed(); });
 const peek = on => { if (!source) return; over.classList.toggle('peek', on); if (on) ctx.drawImage(source, 0, 0); else paint(ctx); };
 $('#peek').onpointerdown = () => peek(true); for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => over.classList.contains('peek') && peek(false));
@@ -140,7 +151,7 @@ $('.pair input').oninput = e => $('.pair').style.setProperty('--at', e.target.va
 addEventListener('paste', e => { const f = [...e.clipboardData.items].find(i => i.type.startsWith('image/')); if (f) load(f.getAsFile()); });
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && source && !busy && !getSelection().toString()) { e.preventDefault(); copy(); } });
 let depth = 0; addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files')) { depth++; $('#veil').hidden = false; } }); addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; $('#veil').hidden = true; } });
-addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); depth = 0; $('#veil').hidden = true; const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); if (f) load(f); });
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); depth = 0; $('#veil').hidden = true; const all = [...e.dataTransfer.files], f = all.find(f => f.type.startsWith('image/')) || all[0]; if (f) load(f); });
 
 
 // For the self-test.

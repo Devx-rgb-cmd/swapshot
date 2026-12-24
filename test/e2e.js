@@ -48,6 +48,11 @@ try {
   const o = JSON.parse(await app.run(`JSON.stringify(document.querySelector('#over').getBoundingClientRect())`)), at = (type, x, y) => app.cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   await at('mousePressed', o.x + 5, o.y + 5); await at('mouseMoved', o.x + 60, o.y + 40); await at('mouseReleased', o.x + 60, o.y + 40); await sleep(150);
   say(await app.run(`(()=>{const c=document.querySelector('#pic'),k=c.width/document.querySelector('#over').offsetWidth,p=c.getContext('2d').getImageData(20*k,20*k,1,1).data;return swapshot.state.items.some(i=>i.type==='area')&&p[0]===17})()`), 'dragging a box blacks it out');
+  // Things that go wrong say so, and leave the picture that was there alone.
+  const bad = await app.run(`(async()=>{const before=swapshot.state.items.length,d=new DataTransfer;d.items.add(new File(['hello'],'notes.pdf',{type:'application/pdf'}));dispatchEvent(new DragEvent('drop',{dataTransfer:d,cancelable:true}));await new Promise(r=>setTimeout(r,400));return{said:document.querySelector('#status').textContent,same:swapshot.state.items.length===before,save:!document.querySelector('#save').disabled}})()`);
+  say(/isn't a picture/.test(bad.said) && bad.same && bad.save, 'a file that is not a picture says so and keeps the one there');
+  // The keyboard stays where it was after a change.
+  say(await app.run(`(()=>{const c=document.querySelector('#list input');c.focus();c.click();const a=document.activeElement===document.querySelector('#list input');const f=document.querySelector('#over .f'),id=f.dataset.id;f.focus();f.click();return a&&document.activeElement.dataset.id===id})()`), 'the keyboard keeps its place after a change');
   const away = tabs.flatMap(t => t.asked).filter(u => !u.startsWith(site.url) && !/^(blob|data):/.test(u)), errs = tabs.flatMap(t => t.errors).filter(e => !/^Estimating resolution/.test(e));
   say(!away.length, `contacts no other site${away.length ? ': ' + away : ''}`); say(!errs.length, `no errors on the page${errs.length ? ': ' + errs.join(' / ') : ''}`);
   const blocked = await app.run(`fetch('https://example.com').then(()=>false,()=>true)`); say(blocked, 'the browser refuses to let the page contact another site');
