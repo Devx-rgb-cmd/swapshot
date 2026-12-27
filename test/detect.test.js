@@ -50,6 +50,12 @@ test('error messages, picture names and dates are left alone', () => {
   for (const line of ['Your password is incorrect', 'Password is required.', 'This token is expired', 'token: null', 'const token = await getToken()', 'logo@2x.png', 'icon@1.5x.webp', 'Saved 05.01.2024 14.30', '01-05-2024 09.15'])
     assert.deepEqual(found(line), [], line);
 });
+test('a stand-in never keeps a real name', () => {
+  for (const real of ['Sam', 'Alex', 'Jordan', 'Robin']) { const s = new StandIns; assert(!s.for('name', real).includes(real), real); }
+  const s = new StandIns; s.meet(detect('Jane Carter and Sam Fox'));
+  for (const v of ['Jane Carter', 'Sam Fox']) assert.doesNotMatch(s.for('name', v), /\b(Jane|Carter|Sam|Fox)\b/);
+  assert.doesNotMatch(new StandIns().for('email', 'alex@acme.com'), /^alex@/);
+});
 test('finds several things in one line', () => assert.deepEqual(found('Jane Miller <jane@acme.com> 415-283-9917').map(x => x[0]), ['name', 'email', 'phone']));
 test('one person keeps one stand-in', () => {
   const s = new StandIns; s.meet([{ type: 'name', value: 'Jane Miller' }]);
