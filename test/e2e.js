@@ -41,6 +41,9 @@ try {
   const app = tabs[0];
   await app.cmd('Page.bringToFront'); // a tab behind another one may never draw, and a picture of it then waits for minutes
   writeFileSync(path.join(out, 'app.png'), Buffer.from(await app.shot(), 'base64'));
+  // The example people see first: the word before the email stays, and the new one is drawn like the words around it.
+  const eg = await app.run(`(async()=>{await swapshot.load(await(await fetch('docs/before.png')).blob());for(let i=0;i<300&&!swapshot.state.checked;i++)await new Promise(r=>setTimeout(r,100));const i=swapshot.state.items.find(i=>i.type==='email');await swapshot.load(await swapshot.png());for(let n=0;n<300&&!swapshot.state.checked;n++)await new Promise(r=>setTimeout(r,100));return{font:i.looks[0][0],text:swapshot.state.text.join(' ')}})()`);
+  say(/reach me at \S+@example\.com or/.test(eg.text), 'the example keeps the word before the email'); say(/Segoe|system-ui/.test(eg.font) || process.platform !== 'win32', `the example keeps its font: ${eg.font}`);
   // The person's own changes.
   const r = await app.run(`(async()=>{const s=()=>swapshot.state,n=s().items.length;document.querySelector('#list input').click();const off=s().items.filter(i=>!i.on).length;document.querySelector('#undo').click();const back=s().items.every(i=>i.on);const w=document.querySelector('#over .w');w.click();const more=s().items.length;document.querySelector('[data-mode=black]').click();const c=document.querySelector('#pic'),b=s().items[0].boxes[0],p=c.getContext('2d').getImageData(b.x+b.w/2,b.y+b.h/2,1,1).data;return{off,back,more:more-n,black:p[0]+p[1]+p[2]}})()`);
   say(r.off === 1 && r.back && r.more === 1, 'putting one back, undo, and picking a word by hand');

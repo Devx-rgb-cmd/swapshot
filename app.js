@@ -12,7 +12,10 @@ function place(line, start, end) {
   const l = line.boxes.slice(start, end).filter(Boolean);
   // Whether the word itself ends there, so any letter still showing beside it is a leftover.
   const ends = c => !c || /[\s,.;:]/.test(c);
-  return { x0: Math.min(...l.map(b => b.x0)), y0: Math.min(...l.map(b => b.y0)), x1: Math.max(...l.map(b => b.x1)), y1: Math.max(...l.map(b => b.y1)), first: ends(line.text[start - 1]), last: ends(line.text[end]) };
+  const box = { x0: Math.min(...l.map(b => b.x0)), y0: Math.min(...l.map(b => b.y0)), x1: Math.max(...l.map(b => b.x1)), y1: Math.max(...l.map(b => b.y1)), first: ends(line.text[start - 1]), last: ends(line.text[end]) };
+  // The words on either side, when they were read clearly and stand apart, so painting never runs into them.
+  const apart = (box.y1 - box.y0) * .12, clear = w => w.sure >= 60 && w.text.length > 1, before = line.words.filter(w => w.start + w.text.length <= start && clear(w) && w.box.x1 < box.x0 - apart).at(-1), after = line.words.find(w => w.start >= end && clear(w) && w.box.x0 > box.x1 + apart);
+  return { ...box, from: before?.box.x1, to: after?.box.x0 };
 }
 function put(type, value, box) {
   const id = same(type, value); let it = items.find(i => i.id === id);

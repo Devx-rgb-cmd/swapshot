@@ -36,6 +36,9 @@ export function study(img, box, text) {
   const letter = (x, step) => { let from = x, high = b, low = t; while (x >= 0 && x < w && inked(x)) { for (let y = t; y < b; y++) if (ink[y * w + x] > .4) { high = Math.min(high, y); low = Math.max(low, y + 1); } x += step; } return x !== from && low - high > (b - t) * .4 ? x : null; };
   const reach = (x, step) => { for (;;) { let y = x, gap = 0; while (y >= 0 && y < w && !inked(y)) { y += step; gap++; } if (y < 0 || y >= w || gap > Math.max(2, (b - t) * .22)) return x; const on = letter(y, step); if (on == null) return x; x = on; } };
   if (box.last) r = reach(r, 1); if (box.first) l = reach(l - 1, -1) + 1;
+  // Never into the next word, which can sit closer than a gap between words usually is.
+  const stop = (edge, near, step) => { let x = Math.round(edge) - x0; while (x !== near && inked(x)) x += step; while (x !== near && !inked(x)) x += step; return x; };
+  if (box.from != null && l + x0 < box.from) l = stop(box.from, Math.floor(box.x0) - x0, 1); if (box.to != null && r + x0 > box.to) r = stop(box.to, Math.ceil(box.x1) - x0 - 1, -1) + 1;
   let cl = l, cr = r; while (cl > 0 && l - cl < grow && !inked(cl - 1)) cl--; while (cr < w && cr - r < grow && !inked(cr)) cr++;
   let best = null;
   const g = scratch(w, h);
@@ -43,16 +46,24 @@ export function study(img, box, text) {
     g.letterSpacing = '0px'; g.font = `${weight} 100px ${f}`;
     const m = g.measureText(text), up = m.actualBoundingBoxAscent, down = m.actualBoundingBoxDescent, wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
     if (!(up + down > 0) || !wide) continue;
-    const size = Math.max(5, (b - t) / (up + down) * 100), gap = ((r - l) - wide * size / 100) / Math.max(1, text.length - 1);
-    if (Math.abs(gap) > size * .12) continue;
-    g.clearRect(0, 0, w, h); g.fillStyle = '#000'; g.font = `${weight} ${size}px ${f}`; g.letterSpacing = gap + 'px';
-    g.fillText(text, l + m.actualBoundingBoxLeft * size / 100, b - down * size / 100);
-    const px = g.getImageData(0, 0, w, h).data; let miss = Math.abs(gap) / size * w * h * .15;
-    for (let y = t; y < b; y++) for (let x = l; x < r; x++) miss += Math.abs(px[(y * w + x) * 4 + 3] / 255 - ink[y * w + x]);
-    if (weight > 400) miss *= 1.6; // plain unless it's clearly bold, since thin text on a screen looks heavier than it is
-    if (!best || miss < best.miss) best = { miss, font: f, weight, size, gap, base: y0 + b - down * size / 100 };
+    // The height can be read a pixel short on soft edges, which matters in a long word, so the size that fills the width is tried as well.
+    const tall = Math.max(5, (b - t) / (up + down) * 100), full = (r - l) / wide * 100;
+    for (const size of Math.abs(full / tall - 1) < .08 ? [tall, full] : [tall]) {
+      const gap = ((r - l) - wide * size / 100) / Math.max(1, text.length - 1);
+      if (Math.abs(gap) > size * .12) continue;
+      g.clearRect(0, 0, w, h); g.fillStyle = '#000'; g.font = `${weight} ${size}px ${f}`; g.letterSpacing = gap + 'px';
+      g.fillText(text, l + m.actualBoundingBoxLeft * size / 100, b - down * size / 100);
+      // Soft edges can also put the bottom of the letters a pixel or two out, so the line is tried a little higher and lower.
+      const px = g.getImageData(0, 0, w, h).data;
+      for (const drop of [0, 1, 2, -1]) {
+        let miss = Math.abs(gap) / size * w * h * .15;
+        for (let y = Math.max(t, drop); y < Math.min(h, b + 2); y++) for (let x = l; x < r; x++) miss += Math.abs(px[((y - drop) * w + x) * 4 + 3] / 255 - ink[y * w + x]);
+        if (weight > 400) miss *= 1.6; // plain unless it's clearly bold, since thin text on a screen looks heavier than it is
+        if (!best || miss < best.miss) best = { miss, font: f, weight, size, gap, base: y0 + b + drop - down * size / 100, pen: x0 + l + m.actualBoundingBoxLeft * size / 100 };
+      }
+    }
   }
-  best ||= { font: FONTS[0], weight: 400, size: (b - t) * 1.05, gap: 0, base: y0 + b - (b - t) * .18 };
+  best ||= { font: FONTS[0], weight: 400, size: (b - t) * 1.05, gap: 0, base: y0 + b - (b - t) * .18, pen: x0 + l };
   // Room to the right before something else starts, so a longer stand-in doesn't have to be squeezed.
   let room = x0 + cr;
   for (; room < Math.min(W, x0 + cr + (r - l) * .5); room++) { let clear = true; for (let y = y0; y < y1 && clear; y++) clear = far(at(room, y), bg) < 26; if (!clear) break; }
@@ -65,8 +76,9 @@ export function swap(ctx, look, words) {
   ctx.fillStyle = css(look.bg); ctx.fillRect(c.x, c.y, c.w, c.h);
   ctx.beginPath(); ctx.rect(c.x, c.y, Math.max(c.w, look.x + look.room - c.x), c.h); ctx.clip();
   ctx.font = `${look.weight} ${look.size}px ${look.font}`; ctx.letterSpacing = look.gap + 'px'; ctx.fillStyle = css(look.fg); ctx.textBaseline = 'alphabetic';
-  const m = ctx.measureText(words), w = m.width, k = Math.min(1, look.room / w); look.drawn = w * k;
-  ctx.translate(look.x + m.actualBoundingBoxLeft * k, look.base); ctx.scale(k, 1); ctx.fillText(words, 0, 0);
+  // It starts where the first letter really starts. A j hangs out to the left of that, and lining up with its tail would crowd the word before.
+  const m = ctx.measureText(words), w = m.width, k = Math.min(1, (look.room - Math.max(0, look.pen - look.x)) / w); look.drawn = w * k;
+  ctx.translate(Math.max(look.pen, c.x + m.actualBoundingBoxLeft * k), look.base); ctx.scale(k, 1); ctx.fillText(words, 0, 0);
   ctx.restore();
 }
 
