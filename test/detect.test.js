@@ -40,6 +40,16 @@ for (const [line, type, value] of HITS) test(`finds ${type}: ${line.slice(0, 34)
 const MISSES = ['Mark as read', 'Released 2024-12-31 at 10:45', 'Version 1.2.3.4-beta', 'server on 192.168.1.20 and 127.0.0.1', 'commit 4080bd7a1c9e3f5b2d6a8c0e4f7b9d1a3c5e7f90', 'Total: $1,204.50 for 12 items', '1234 5678 9012 3456', 'my-long-kebab-case-component-name-v2', '550e8400-e29b-41d4-a716-446655440000', 'Will you come in May?', 'src/components/button/index.tsx', 'Project Settings', '© 2024 Acme Inc. All rights reserved.', '10:45:32 INFO started in 1204 ms'];
 for (const line of MISSES) test(`leaves alone: ${line}`, () => assert.deepEqual(found(line), []));
 
+test('a password under a longer name is found, and the name is left alone', () => {
+  for (const [line, value] of [['DB_PASSWORD=sup3rSecret!', 'sup3rSecret!'], ['DB_PASSWORD=hunter22', 'hunter22'], ['client_secret: 9f8a7b6c5d4e', '9f8a7b6c5d4e'], ['AWS_SECRET_ACCESS_KEY=' + key('wJalrXUtnFEMI/K7MDENG/', 'bPxRfiCYzz'), key('wJalrXUtnFEMI/K7MDENG/', 'bPxRfiCYzz')]])
+    assert.deepEqual(found(line), [['secret', value]], line);
+  const long = key('a8Fk2LmQ9xZ4', 'vB7nR1tY3wq');
+  assert.deepEqual(found('SESSION_ID=' + long), [['key', long]]);
+});
+test('error messages, picture names and dates are left alone', () => {
+  for (const line of ['Your password is incorrect', 'Password is required.', 'This token is expired', 'token: null', 'const token = await getToken()', 'logo@2x.png', 'icon@1.5x.webp', 'Saved 05.01.2024 14.30', '01-05-2024 09.15'])
+    assert.deepEqual(found(line), [], line);
+});
 test('finds several things in one line', () => assert.deepEqual(found('Jane Miller <jane@acme.com> 415-283-9917').map(x => x[0]), ['name', 'email', 'phone']));
 test('one person keeps one stand-in', () => {
   const s = new StandIns; s.meet([{ type: 'name', value: 'Jane Miller' }]);

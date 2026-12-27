@@ -12,6 +12,8 @@ const WORDY = new Set('art bill dean drew faith frank grace hope iris jack jasmi
 const luhn = d => { let s = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2 && (n *= 2) > 9) n -= 9; s += n; } return s % 10 === 0; };
 const entropy = s => { const n = {}; for (const c of s) n[c] = (n[c] || 0) + 1; return -Object.values(n).reduce((a, k) => a + k / s.length * Math.log2(k / s.length), 0); };
 const digits = s => s.replace(/\D/g, '');
+// What an error message or a line of code puts after "password is" or "token =", which is no password.
+const NOT_SECRET = /^(required|incorrect|invalid|expired|wrong|missing|empty|weak|strong|changed|updated|reset|protected|case-sensitive|null|none|undefined|true|false|await)[.!?]*$/i;
 
 // Long, random-looking, and not a file path, a version, a commit or words joined with dashes.
 export function looksRandom(s) {
@@ -25,16 +27,17 @@ export function looksRandom(s) {
 
 const RULES = [
   // The @ is sometimes read as © or ®.
-  ['email', /[A-Za-z0-9][A-Za-z0-9._%+-]*\s?[@©®]\s?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g],
+  ['email', /[A-Za-z0-9][A-Za-z0-9._%+-]*\s?[@©®]\s?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, 0, s => !/@\d+(\.\d+)?x\./i.test(s)], // logo@2x.png is a picture
   // Underscores are easily lost when a picture is read, so a space there is fine too.
   ['key', /\b(?:sk|pk|rk)[-_ ]+(?:live|test|proj|ant)[-_ ]+[A-Za-z0-9_-]{12,}|\b(?:gh[pousr]|npm|hf|glpat|github[-_ ]pat)[-_ ]+(?=[A-Za-z_-]*\d)[A-Za-z0-9_]{16,}|\b(?:sk|pk|rk)[-_](?:[A-Za-z0-9]+[-_])*[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{16,}|\bgithub_pat_\w{16,}|\bglpat-[\w-]{16,}|\bxox[abeprs]-[\w-]{10,}|\b(?:AKIA|ASIA)[A-Z0-9]{12,}|\bAIza[\w-]{20,}|\b(?:npm|hf)_[A-Za-z0-9]{20,}|\bSG\.[\w-]{10,}\.[\w-]{10,}|\bya29\.[\w-]{20,}|\beyJ[\w-]{8,}(?:\.[\w-]+){0,2}/g],
-  ['secret', /\b(?:passw[o0]r[da]|passwd|passcode|passphrase|pwd|secret|pin code|api[ _-]?key|token)["']?\s?(?:[:=]|is)\s?["']?((?:[^\s"',;]|["'](?=[\p{L}\p{N}])){4,})/giu, 1],
+  // An underscore may come before the word, as in DB_PASSWORD= or client_secret:
+  ['secret', /(?<![A-Za-z0-9])(?:passw[o0]r[da]|passwd|passcode|passphrase|pwd|secret[ _-]access[ _-]key|secret|pin code|api[ _-]?key|token)["']?\s?(?:[:=]|is)\s?["']?((?:[^\s"',;]|["'](?=[\p{L}\p{N}])){4,})/giu, 1, s => !NOT_SECRET.test(s)],
   ['iban', /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g, 0, s => digits(s).length >= 10],
   ['card', /\b\d(?:[ -]?\d){12,18}\b/g, 0, s => { const d = digits(s); return /^[2-6]/.test(d) && luhn(d); }],
   ['ssn', /\b\d{3}-\d{2}-\d{4}\b/g, 0, s => !/^(000|666|9)/.test(s)],
   ['ip', /(?<![\w.-])(?:\d{1,3}\.){3}\d{1,3}(?![\w-]|\.\d)/g, 0, s => { const p = s.split('.').map(Number); return p.every(n => n < 256) && !(p[0] === 10 || p[0] === 127 || p[0] === 0 || p[0] === 255 || p[0] === 192 && p[1] === 168 || p[0] === 172 && p[1] > 15 && p[1] < 32); }],
   ['ip', /(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}(?::?[0-9a-f]{1,4}){1,6}(?![\w:])/gi, 0, s => (s.match(/:/g) || []).length > 3 && !/^(fe80|::1)/i.test(s)],
-  ['phone', /(?<![\w.+-])(?:\+\d{1,3}[ .-]?)?(?:\(\d{1,4}\)[ .-]?)?\d{2,5}(?:[ .-]\d{2,5}){1,4}(?![\w-]|\.\d)/g, 0, s => { const n = digits(s).length; return n >= 10 && n <= 15 && !/^\d{4}[-.]\d{2}[-.]\d{2}/.test(s) || /^\+/.test(s) && n >= 8 && n <= 15 || /^\d{3}[-.]\d{4}$/.test(s); }],
+  ['phone', /(?<![\w.+-])(?:\+\d{1,3}[ .-]?)?(?:\(\d{1,4}\)[ .-]?)?\d{2,5}(?:[ .-]\d{2,5}){1,4}(?![\w-]|\.\d)/g, 0, s => { const n = digits(s).length; return n >= 10 && n <= 15 && !/^\d{4}[-.]\d{2}[-.]\d{2}|^\d{1,2}[-.]\d{1,2}[-.](19|20)\d\d(?!\d)/.test(s) || /^\+/.test(s) && n >= 8 && n <= 15 || /^\d{3}[-.]\d{4}$/.test(s); }],
   ['phone', /(?<![\w.])\+\d{1,3}(?:[ .-]?\(?\d{1,5}\)?){2,6}(?![\w-]|\.\d)/g, 0, s => { const n = digits(s).length; return n >= 8 && n <= 15; }],
   ['user', /(?:[A-Za-z]:\\Users\\|\/(?:Users|home)\/)([^\s\\/:"'<>|]+)/gi, 1, s => !/^(public|default|shared|you|user|runner)$/i.test(s)],
   ['address', /\b\d{1,5}[A-Za-z]? (?:[A-Z][A-Za-z.']+ ){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Boulevard|Blvd|Court|Ct|Way|Terrace|Place|Close)\b\.?/g],
@@ -47,7 +50,7 @@ export function detect(line) {
     const v = m[group], at = m.index + (group ? m[0].lastIndexOf(v) : 0);
     if (!ok || ok(v)) add(type, at, at + v.length);
   }
-  for (const m of line.matchAll(/[A-Za-z0-9_+/=.-]{20,}/g)) if (looksRandom(m[0].replace(/[.=]+$/, ''))) add('key', m.index, m.index + m[0].length);
+  for (const m of line.matchAll(/[A-Za-z0-9_+/=.-]{20,}/g)) if (looksRandom(m[0].replace(/[.=]+$/, ''))) add('key', m.index + (/^[A-Za-z_][\w.-]*=(?=[^=])/.exec(m[0])?.[0].length || 0), m.index + m[0].length); // the name before = stays
   for (const m of line.matchAll(/(?<![\p{L}\p{N}_@./\\-])\p{Lu}\p{L}+(?![\p{L}\p{N}_@])/gu)) {
     const low = m[0].toLowerCase(), known = FIRST.has(low); if (!known && !WORDY.has(low) || m[0].slice(1) !== m[0].slice(1).toLowerCase() && m[0] !== m[0].toUpperCase()) continue;
     const end = m.index + m[0].length, more = /^ (?:\p{Lu}\.? )?(?:(?:van|von|de|da|der|bin|al) )*(?:\p{Lu}['’])?\p{Lu}[\p{Ll}\p{Lu}]+(?:-\p{Lu}\p{L}+)?(?![\p{L}\p{N}_@])/u.exec(line.slice(end));
